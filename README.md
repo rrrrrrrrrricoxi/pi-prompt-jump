@@ -4,7 +4,7 @@
 
 Prompt Jump adds a one-line sticky prompt strip and keyboard navigation to Pi's fullscreen conversation. It scrolls the displayed branch; it does not resend a prompt, fork a session, change model context, or edit history.
 
-> v0.3.0 candidate, licensed under MIT.
+> [Latest release](https://github.com/rrrrrrrrrricoxi/pi-prompt-jump/releases/latest) · [MIT license](LICENSE)
 > **Fullscreen only. Tested on Pi 1.3.0 and 1.4.0.**
 > Compatibility checks use the required native card, layout, and scroll capabilities instead of an exact Pi version. See [TEST-RESULTS.md](TEST-RESULTS.md) for evidence and limits.
 
@@ -21,13 +21,13 @@ Prompt Jump adds a one-line sticky prompt strip and keyboard navigation to Pi's 
 Install with npm:
 
 ```sh
-pi install npm:pi-prompt-jump@0.3.0
+pi install npm:pi-prompt-jump
 ```
 
-Or install from GitHub:
+To follow the default branch on GitHub:
 
 ```sh
-pi install git:github.com/rrrrrrrrrricoxi/pi-prompt-jump@v0.3.0
+pi install git:github.com/rrrrrrrrrricoxi/pi-prompt-jump
 ```
 
 Requires **a compatible Pi fullscreen renderer** (tested on 1.3.0 and 1.4.0). Installation adds the package to your Pi settings. Do not enable it alongside the original sticky-prompt-strip addon: they share commands and layout integration.
