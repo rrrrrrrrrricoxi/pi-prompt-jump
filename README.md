@@ -67,10 +67,10 @@ This integration uses public layout/scroll operations and inspects native mounte
 - The strip is hidden below eight terminal rows.
 - Session switches and tree navigation invalidate an open prompt picker.
 - Root replacement by another extension can unmount the strip. Check `/prompt-jump status`; `/prompt-jump on` attempts to mount again. Cleanup never overwrites a foreign replacement root.
-- Collection walks and renders the displayed component tree to calculate positions. In a synthetic benchmark, warm collection medians were about 1.2 ms at 1,000 prompts and 8.1 ms at 5,000 prompts; cold collection/resize reached hundreds of milliseconds at 5,000 prompts. These are local fixture measurements, not complete frame timings or a performance guarantee. See [TEST-RESULTS.md](TEST-RESULTS.md).
+- The strip reads prompt positions from the latest rendered document. When Pi provides child row heights, Prompt Jump reuses them. On older hosts it can measure children again. Explicit jumps refresh the document before choosing the target.
 - Template recognition is conservative and heuristic: it reads registered prompt-template files, ignores short/dynamic-only templates, and matches fixed segments. An unrecognized template shows its first text line instead.
 
-The isolated `host.ts` adapter checks native card identities/shapes and the required UI exports and renderer methods. Missing exports disable mounting without a startup error. Prompt Jump does not replace component render methods. It measures the final rendered cards, including compact-renderer wrappers, and preserves foreign roots during cleanup.
+The isolated `host.ts` adapter checks native card identities/shapes and the required UI exports and renderer methods. Missing exports disable mounting without a startup error. Prompt Jump observes the mounted document render and scroll layout. It restores the original methods on disposal if it still owns them, and preserves other extensions’ replacements.
 
 No Pi installation files are patched. No runtime dependencies are bundled; Pi supplies its own host modules.
 
@@ -104,6 +104,7 @@ Additional source-checkout tests run the actual installed CLI in an isolated POS
 
 ```sh
 npm run test:terminal -- /path/to/installed/pi-coding-agent
+npm run test:redraw -- /path/to/installed/pi-coding-agent
 npm run test:benchmark -- /path/to/installed/pi-coding-agent
 npm run test:package -- /path/to/installed/pi-coding-agent
 ```

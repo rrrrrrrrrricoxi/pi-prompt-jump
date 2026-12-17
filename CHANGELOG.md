@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 — 2026-12-17
+
+- Use the rendered document to locate prompts. Redrawing the sticky strip no longer renders the conversation again. Keep the label current during scrolling and resizing.
+
 ## 0.3.1 — 2026-11-02
 
 - Preserve scrolling and `more` paging in expanded Pi Fold cards. Prompt anchors now follow Fold's rendered layout, including indentation and collapsed work, instead of measuring hidden canonical rows at a different width.

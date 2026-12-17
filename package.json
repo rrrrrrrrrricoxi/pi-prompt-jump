@@ -1,6 +1,6 @@
 {
   "name": "pi-prompt-jump",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "description": "Jump between user prompts in Pi's fullscreen conversation without changing session history.",
   "license": "MIT",
@@ -14,6 +14,7 @@
     "test": "node test.mjs",
     "test:terminal": "python3 -u tests/terminal-smoke.py",
     "test:benchmark": "node tests/benchmark.mjs",
+    "test:redraw": "node tests/redraw.mjs",
     "test:package": "node tests/package-check.mjs",
     "test:coexistence": "node tests/coexistence.mjs",
     "pack:check": "npm pack --dry-run --ignore-scripts"

@@ -45,10 +45,52 @@ export function installStrip(tui: TUI, theme: Theme, labelFor: (text: string) =>
   let bookmark: { top: number; following: boolean } | undefined;
   let anchors: PromptAnchor[] = [];
   let top = 0;
+  let height = 0;
+  let renderedLabel: string | undefined;
+  const nativeRender = document.render;
+  const renderDescriptor = Object.getOwnPropertyDescriptor(document, "render");
+  const nativeUpdateLayout = scroll.updateLayout;
+  const updateLayoutDescriptor = Object.getOwnPropertyDescriptor(scroll, "updateLayout");
+  function currentTop() {
+    return scroll.isFollowingEnd ? Math.max(0, height - scroll.viewportHeight) : scroll.scrollTop;
+  }
+  function stripLabel() {
+    top = currentTop();
+    const current = precedingPrompt(anchors, top);
+    const number = current ? anchors.indexOf(current) + 1 : 0;
+    return current ? ` ↥ Prompt ${number}/${anchors.length} · ${current.label}  [click to jump]` : " Prompts · scroll into the conversation · /prompt-jump list";
+  }
+  function refreshLabel() {
+    if (disposed || renderedLabel === undefined || renderedLabel === stripLabel()) return;
+    renderedLabel = undefined;
+    const renderer = tui as any;
+    if (typeof renderer.requestViewRender === "function") renderer.requestViewRender();
+    else tui.requestRender();
+  }
+  // Observe the host's render instead of rendering the transcript from the strip.
+  // The strip precedes chat in the layout. If its label changed, one next frame
+  // corrects it. Streaming output that does not change the label adds no frame.
+  const observedRender = function(this: Component, width: number) {
+    const lines = nativeRender.call(this, width);
+    if (!disposed) {
+      const collected = collectPrompts(document, width, labelFor, lines.length);
+      anchors = collected.anchors;
+      height = collected.height;
+      refreshLabel();
+    }
+    return lines;
+  };
+  document.render = observedRender;
+  // ScrollView updates its viewport after rendering the document. Recheck then
+  // so height-only resize and follow-end clamping cannot leave the label stale.
+  const observedUpdateLayout = function(this: ScrollView, contentHeight: number, viewportHeight: number, requestRender: () => void) {
+    nativeUpdateLayout.call(this, contentHeight, viewportHeight, requestRender);
+    refreshLabel();
+  };
+  if (typeof nativeUpdateLayout === "function") scroll.updateLayout = observedUpdateLayout;
   function snapshot(width = tui.terminal.columns) {
-    const collected = collectPrompts(document, scroll.getContentWidth(Math.max(1, width)), labelFor);
-    anchors = collected.anchors;
-    top = scroll.isFollowingEnd ? Math.max(0, collected.height - scroll.viewportHeight) : scroll.scrollTop;
+    document.render(scroll.getContentWidth(Math.max(1, width)));
+    top = currentTop();
     return anchors;
   }
   function jump(target: PromptAnchor | undefined) {
@@ -61,10 +103,8 @@ export function installStrip(tui: TUI, theme: Theme, labelFor: (text: string) =>
   const strip: Component = {
     render(width) {
       if (disposed) return [];
-      snapshot(width);
-      const current = precedingPrompt(anchors, top);
-      const number = current ? anchors.indexOf(current) + 1 : 0;
-      const text = current ? ` ↥ Prompt ${number}/${anchors.length} · ${current.label}  [click to jump]` : " Prompts · scroll into the conversation · /prompt-jump list";
+      const text = stripLabel();
+      renderedLabel = text;
       const line = truncateToWidth(text, Math.max(1, width), "…");
       return [theme.style(line + " ".repeat(Math.max(0, width - visibleWidth(line))), stripColors[theme.appearance])];
     },
@@ -76,10 +116,24 @@ export function installStrip(tui: TUI, theme: Theme, labelFor: (text: string) =>
       return { handled: true }; // No focus request: the editor retains keyboard focus.
     },
   };
+  // View-only Pi frames reuse opaque components, including a plain strip.
+  // A native layout node runs each layout pass. Give it a fresh one-row leaf so
+  // scroll/selection frames update this label while reusing all chat output.
+  const stripLayout = new VStack([]);
+  const layoutNode = Symbol.for("@earendil-works/pi-tui/layout-node");
+  const nativeStripLayout = (stripLayout as any)[layoutNode]?.bind(stripLayout);
+  if (nativeStripLayout) (stripLayout as any)[layoutNode] = () => ({
+    ...nativeStripLayout(),
+    entries: [{ component: {
+      render: (width: number) => strip.render(width),
+      handleMouse: (event: any) => strip.handleMouse?.(event),
+    }, basis: 1, minSize: 1, maxSize: 1, shrink: 0 }],
+  });
   const wrapper = new VStack([
-    { component: strip, basis: 1, minSize: 1, maxSize: 1, shrink: 0, visible: viewport => viewport.height >= 8 },
+    { component: nativeStripLayout ? stripLayout : strip, basis: 1, minSize: 1, maxSize: 1, shrink: 0, visible: viewport => viewport.height >= 8 },
     { component: original, basis: 0, grow: 1, shrink: 1, minSize: 1 },
   ]);
+  snapshot();
   tui.setLayoutRoot(wrapper);
   tui.requestRender();
   const control = {
@@ -103,6 +157,14 @@ export function installStrip(tui: TUI, theme: Theme, labelFor: (text: string) =>
     dispose() {
       if (disposed) return;
       disposed = true; generation++; bookmark = undefined;
+      if (document.render === observedRender) {
+        if (renderDescriptor) Object.defineProperty(document, "render", renderDescriptor);
+        else delete (document as any).render;
+      }
+      if (scroll.updateLayout === observedUpdateLayout) {
+        if (updateLayoutDescriptor) Object.defineProperty(scroll, "updateLayout", updateLayoutDescriptor);
+        else delete (scroll as any).updateLayout;
+      }
       // Never overwrite another extension's replacement root or a renderer remount.
       if (mounted()?.[0] === wrapper) tui.setLayoutRoot(original);
       tui.requestRender();

@@ -149,7 +149,11 @@ class Terminal:
 with tempfile.TemporaryDirectory(prefix='pi-prompt-jump-terminal-') as directory:
     terminal = Terminal(directory)
     try:
-        terminal.drain(3)
+        # A cold extension load can take longer than three seconds. Wait for
+        # the fullscreen strip before sending the first test-only function key.
+        deadline = time.monotonic() + 30
+        while 'Prompts · scroll' not in terminal.text() and time.monotonic() < deadline:
+            terminal.drain(0.1)
         state = terminal.snapshot()
         assert state['mounted'] and state['roots'] == 1, state
         print('PASS: actual fullscreen CLI startup and strip mount')
